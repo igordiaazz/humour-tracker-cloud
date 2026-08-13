@@ -1,6 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const GUEST_COOKIE = "umour:guest";
+
+function isGuestRequest(request: NextRequest): boolean {
+  return request.cookies.get(GUEST_COOKIE)?.value === "1";
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -31,6 +37,7 @@ export async function updateSession(request: NextRequest) {
 
   if (
     !user &&
+    !isGuestRequest(request) &&
     !request.nextUrl.pathname.startsWith("/login") &&
     !request.nextUrl.pathname.startsWith("/auth")
   ) {

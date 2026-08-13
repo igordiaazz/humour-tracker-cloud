@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { WordRotate } from "@/components/magicui/word-rotate";
@@ -27,26 +28,32 @@ const GOOGLE_SVG = (
 );
 
 export default function LoginScreen() {
- const [loading, setLoading] = useState(false);
- const [errorMsg, setErrorMsg] = useState("");
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
- async function handleGoogle() {
- setLoading(true);
- setErrorMsg("");
- const supabase = createClient();
- const { data, error } = await supabase.auth.signInWithOAuth({
- provider: "google",
- options: {
- redirectTo: `${window.location.origin}/auth/callback`,
- },
- });
- if (error) {
- setErrorMsg(error.message);
- setLoading(false);
- return;
- }
- if (data.url) window.location.href = data.url;
- }
+  async function handleGoogle() {
+  setLoading(true);
+  setErrorMsg("");
+  const supabase = createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+  provider: "google",
+  options: {
+    redirectTo: `${window.location.origin}/auth/callback`,
+  },
+  });
+  if (error) {
+  setErrorMsg(error.message);
+  setLoading(false);
+  return;
+  }
+  if (data.url) window.location.href = data.url;
+  }
+
+  function handleGuest() {
+  document.cookie = "umour:guest=1; path=/; max-age=31536000; samesite=lax";
+  router.push("/");
+  }
 
  return (
  <div className="flex flex-1 flex-col bg-black text-white ">
@@ -96,21 +103,29 @@ export default function LoginScreen() {
  </p>
  )}
 
- <button
- type="button"
- onClick={handleGoogle}
- disabled={loading}
- className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60 "
- >
- {GOOGLE_SVG}
- {loading ? (
- <Loader2 size={16} className="animate-spin" />
- ) : (
- "Entrar com Google"
- )}
- </button>
- </div>
- </main>
+  <button
+  type="button"
+  onClick={handleGoogle}
+  disabled={loading}
+  className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60 "
+  >
+  {GOOGLE_SVG}
+  {loading ? (
+    <Loader2 size={16} className="animate-spin" />
+  ) : (
+    "Entrar com Google"
+  )}
+  </button>
+
+  <button
+  type="button"
+  onClick={handleGuest}
+  className="mt-3 w-full rounded-xl px-4 py-3 text-sm font-medium text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-200"
+  >
+  Entrar sem login
+  </button>
+  </div>
+  </main>
  </div>
  </div>
  );

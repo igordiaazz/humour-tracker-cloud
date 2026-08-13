@@ -10,13 +10,18 @@ export default function SignOutButton() {
  const pathname = usePathname();
  const [show, setShow] = useState(false);
 
- useEffect(() => {
- const supabase = createClient();
- supabase.auth
- .getUser()
- .then(({ data }) => setShow(!!data.user))
- .catch(() => setShow(false));
- }, []);
+  useEffect(() => {
+  const supabase = createClient();
+  supabase.auth
+    .getUser()
+    .then(({ data }) => {
+      const isGuest = document.cookie
+        .split("; ")
+        .some((c) => c.startsWith("umour:guest=1"));
+      setShow(!!data.user && !isGuest);
+    })
+    .catch(() => setShow(false));
+  }, []);
 
  async function handleSignOut() {
  const supabase = createClient();

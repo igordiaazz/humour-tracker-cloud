@@ -49,49 +49,27 @@ export async function getEntries(): Promise<MoodEntry[]> {
   return (data as Row[]).map(mapRow);
 }
 
-export async function saveEntry(entry: MoodEntry): Promise<MoodEntry> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from("entries")
-    .insert({
-      id: entry.id,
-      date: entry.date,
-      mood_id: entry.moodId,
-      note: entry.note,
-      tags: entry.tags,
-    })
-    .select("id, date, mood_id, note, tags, created_at")
-    .single();
-  if (error) throw error;
-  return mapRow(data as Row);
-}
-
-export async function updateEntry(
-  id: string,
-  patch: Partial<Pick<MoodEntry, "moodId" | "note" | "tags">>
-): Promise<MoodEntry> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from("entries")
-    .update({
-      mood_id: patch.moodId,
-      note: patch.note,
-      tags: patch.tags,
-    })
-    .eq("id", id)
-    .select("id, date, mood_id, note, tags, created_at")
-    .single();
-  if (error) throw error;
-  return mapRow(data as Row);
-}
-
-export async function deleteEntry(id: string): Promise<void> {
-  const supabase = createClient();
-  const { error } = await supabase.from("entries").delete().eq("id", id);
-  if (error) throw error;
-}
-
 const LEGACY_KEY = "umour:entries";
+
+export async function loadGuestEntries(): Promise<MoodEntry[]> {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(LEGACY_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? (arr as MoodEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeGuestEntries(entries: MoodEntry[]): void {
+  try {
+    window.localStorage.setItem(LEGACY_KEY, JSON.stringify(entries));
+  } catch {
+    /* ignore quota / private mode errors */
+  }
+}
 
 export async function migrateLocalEntries(): Promise<MoodEntry[]> {
   if (typeof window === "undefined") return [];
@@ -144,4 +122,71 @@ export async function migrateLocalEntries(): Promise<MoodEntry[]> {
 
   if (error) throw error;
   return (data as Row[]).map(mapRow);
+}
+
+export async function saveEntry(entry: MoodEntry): Promise<MoodEntry> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("entries")
+    .insert({
+      id: entry.id,
+      date: entry.date,
+      mood_id: entry.moodId,
+      note: entry.note,
+      tags: entry.tags,
+    })
+    .select("id, date, mood_id, note, tags, created_at")
+    .single();
+  if (error) throw error;
+  return mapRow(data as Row);
+}
+
+export async function updateEntry(
+  id: string,
+  patch: Partial<Pick<MoodEntry, "moodId" | "note" | "tags">>
+): Promise<MoodEntry> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("entries")
+    .update({
+      mood_id: patch.moodId,
+      note: patch.note,
+      tags: patch.tags,
+    })
+    .eq("id", id)
+    .select("id, date, mood_id, note, tags, created_at")
+    .single();
+  if (error) throw error;
+  return mapRow(data as Row);
+}
+
+export async function deleteEntry(id: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.from("entries").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function saveGuestEntry(entry: MoodEntry): Promise<MoodEntry> {
+  const entries = await loadGuestEntries();
+  const next = [entry, ...entries.filter((e) => e.id !== entry.id)];
+  writeGuestEntries(next);
+  return entry;
+}
+
+export async function updateGuestEntry(
+  id: string,
+  patch: Partial<Pick<MoodEntry, "moodId" | "note" | "tags">>
+): Promise<MoodEntry> {
+  const entries = await loadGuestEntries();
+  const idx = entries.findIndex((e) => e.id === id);
+  if (idx === -1) throw new Error("Registro não encontrado");
+  const updated: MoodEntry = { ...entries[idx], ...patch };
+  entries[idx] = updated;
+  writeGuestEntries(entries);
+  return updated;
+}
+
+export async function deleteGuestEntry(id: string): Promise<void> {
+  const entries = await loadGuestEntries();
+  writeGuestEntries(entries.filter((e) => e.id !== id));
 }

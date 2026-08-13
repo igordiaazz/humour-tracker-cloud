@@ -7,13 +7,17 @@ import RecentMoments from "@/components/RecentMoments";
 import MoodCalendar from "@/components/MoodCalendar";
 import { MOODS, dateKey } from "@/lib/moods";
 import {
- getEntries,
- saveEntry,
- updateEntry,
- deleteEntry,
- migrateLocalEntries,
- makeId,
- type MoodEntry,
+  getEntries,
+  saveEntry,
+  updateEntry,
+  deleteEntry,
+  migrateLocalEntries,
+  loadGuestEntries,
+  saveGuestEntry,
+  updateGuestEntry,
+  deleteGuestEntry,
+  makeId,
+  type MoodEntry,
 } from "@/lib/entries";
 import { createClient } from "@/lib/supabase/client";
 
@@ -23,35 +27,33 @@ export default function MoodTracker() {
  const [tags, setTags] = useState<string[]>([]);
  const [savedMsg, setSavedMsg] = useState<string | null>(null);
  const [editingId, setEditingId] = useState<string | null>(null);
- const [entries, setEntries] = useState<MoodEntry[]>([]);
- const [loading, setLoading] = useState(true);
+  const [entries, setEntries] = useState<MoodEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [guest, setGuest] = useState(false);
 
- useEffect(() => {
- let cancelled = false;
- (async () => {
- const supabase = createClient();
- const {
- data: { user },
- } = await supabase.auth.getUser();
- if (!user) {
- if (!cancelled) setLoading(false);
- return;
- }
- try {
- // One-time migration of any localStorage entries into the cloud.
- await migrateLocalEntries();
- const loaded = await getEntries();
- if (!cancelled) {
- setEntries(
- loaded.slice().sort((a, b) => b.createdAt - a.createdAt)
- );
- }
- } catch {
- // Keep previous state; minimal feedback only.
- } finally {
- if (!cancelled) setLoading(false);
- }
- })();
+  useEffect(() => {
+  let cancelled = false;
+  (async () => {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const isGuest = !user;
+  if (!cancelled) setGuest(isGuest);
+  try {
+    const loaded = user
+      ? // One-time migration of any localStorage entries into the cloud.
+        await migrateLocalEntries().then(() => getEntries())
+      : await loadGuestEntries();
+    if (!cancelled) {
+      setEntries(loaded.slice().sort((a, b) => b.createdAt - a.createdAt));
+    }
+  } catch {
+    // Keep previous state; minimal feedback only.
+  } finally {
+    if (!cancelled) setLoading(false);
+  }
+  })();
  return () => {
  cancelled = true;
  };
@@ -93,53 +95,52 @@ export default function MoodTracker() {
  setSavedMsg(null);
  }
 
- async function register() {
- if (!selected) return;
- try {
- if (editingId) {
- const updated = await updateEntry(editingId, {
- moodId: selected,
- note,
- tags,
- });
- setEntries((prev) =>
- prev
- .map((e) => (e.id === editingId ? updated : e))
- .sort((a, b) => b.createdAt - a.createdAt)
- );
- setSavedMsg("Momento atualizado.");
- } else {
- const entry: MoodEntry = {
- id: makeId(),
- date: dateKey(new Date()),
- moodId: selected,
- note,
- tags,
- createdAt: Date.now(),
- };
- const saved = await saveEntry(entry);
- setEntries((prev) =>
- [saved, ...prev].sort((a, b) => b.createdAt - a.createdAt)
- );
- setSavedMsg("Momento registrado.");
- }
- resetForm();
- } catch {
- setSavedMsg("Algo deu errado. Tente novamente.");
- }
- }
+  async function register() {
+  if (!selected) return;
+  try {
+    if (editingId) {
+      const updated = guest
+        ? await updateGuestEntry(editingId, { moodId: selected, note, tags })
+        : await updateEntry(editingId, { moodId: selected, note, tags });
+      setEntries((prev) =>
+        prev
+          .map((e) => (e.id === editingId ? updated : e))
+          .sort((a, b) => b.createdAt - a.createdAt)
+      );
+      setSavedMsg("Momento atualizado.");
+    } else {
+      const entry: MoodEntry = {
+        id: makeId(),
+        date: dateKey(new Date()),
+        moodId: selected,
+        note,
+        tags,
+        createdAt: Date.now(),
+      };
+      const saved = guest ? await saveGuestEntry(entry) : await saveEntry(entry);
+      setEntries((prev) =>
+        [saved, ...prev].sort((a, b) => b.createdAt - a.createdAt)
+      );
+      setSavedMsg("Momento registrado.");
+    }
+    resetForm();
+  } catch {
+    setSavedMsg("Algo deu errado. Tente novamente.");
+  }
+  }
 
- async function handleDelete(id: string) {
- const backup = entries;
- try {
- if (editingId === id) resetForm();
- setEntries((prev) => prev.filter((e) => e.id !== id));
- await deleteEntry(id);
- } catch {
- setEntries(backup);
- setSavedMsg("Não foi possível excluir. Tente novamente.");
- }
- }
+  async function handleDelete(id: string) {
+  const backup = entries;
+  try {
+    if (editingId === id) resetForm();
+    setEntries((prev) => prev.filter((e) => e.id !== id));
+    if (guest) await deleteGuestEntry(id);
+    else await deleteEntry(id);
+  } catch {
+    setEntries(backup);
+    setSavedMsg("Não foi possível excluir. Tente novamente.");
+  }
+  }
 
  if (loading) {
  return (
@@ -157,9 +158,15 @@ export default function MoodTracker() {
  return (
  <main className="flex flex-1 flex-col items-center justify-center px-6 py-16">
  <div className="flex w-full max-w-md flex-col gap-5">
- <div className="fade-in-up">
- <Greeting />
- </div>
+  <div className="fade-in-up">
+  <Greeting />
+  </div>
+
+  {guest && (
+  <p className="text-center text-xs text-zinc-600">
+    Você entrou sem login — seus registros ficam neste dispositivo.
+  </p>
+  )}
 
  <div
  className="fade-in-up"
