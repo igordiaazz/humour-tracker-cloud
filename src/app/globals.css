@@ -1,7 +1,5 @@
 @import "tailwindcss";
 
-@custom-variant light (&:where(.light, .light *));
-
 :root {
   --background: #000000;
   --foreground: #ededed;
@@ -10,16 +8,6 @@
   --today-ring: rgba(255, 255, 255, 0.4);
   --divider: rgba(255, 255, 255, 0.1);
   color-scheme: dark;
-}
-
-.light {
-  --background: #f4f4f5;
-  --foreground: #18181b;
-  --muted: #52525b;
-  --cell-empty: rgba(0, 0, 0, 0.05);
-  --today-ring: rgba(0, 0, 0, 0.35);
-  --divider: rgba(0, 0, 0, 0.1);
-  color-scheme: light;
 }
 
 @theme inline {
@@ -53,6 +41,21 @@
     transform: translateY(0) scale(1);
     filter: blur(0);
   }
+}
+
+@keyframes enterUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in-up {
+  animation: enterUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

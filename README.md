@@ -1,67 +1,122 @@
-# 💭 umour
+# 💭 Umour
 
 > 🌤️ Tracker de humor minimalista — registre como você está se sentindo ao longo do dia e visualize a média em um calendário mensal.
 
-O **umour** é uma aplicação web focada em bem-estar que permite registrar múltiplos "momentos" por dia, calcular a média do humor em cada data e exibi-la em um calendário colorido por humor. Tudo roda no navegador, com persistência local (`localStorage`) e sem necessidade de conta.
+O **Umour** é uma aplicação web focada em bem-estar que permite registrar múltiplos "momentos" por dia, calcular a média do humor em cada data e exibi-la em um calendário colorido por humor. Os dados são persistidos na nuvem (Supabase) e o acesso é protegido por autenticação com Google.
 
 ---
 
 ## ✨ Funcionalidades
 
-- 📝 **Registro de múltiplos momentos por dia** — ao contrário de trackers tradicionais (1 registro/dia), o umour acumula quantos momentos quiser, com humor, tags e uma nota livre.
-- 📊 **Média diária por humor** — cada dia do calendário mostra a média (1–5) de todos os momentos registrados, arredondada para o inteiro mais próximo e colorida com a cor do humor correspondente.
-- 📅 **Calendário mensal interativo** — navegação entre meses (anterior/próximo), destaque para o dia atual, esmaecimento de dias futuros e células com a média `x.x`.
-- 🔔 **Histórico estilo notificação (Apple)** — os registros das últimas 24h aparecem empilhados, com o mais recente em destaque e os demais progressivamente mais escuros. Toque para expandir em lista ou recolher novamente.
+- 🔐 **Login com Google** — autenticação via Supabase (OAuth/PKCE); o app exige login em todas as rotas.
+- 📝 **Registro de múltiplos momentos por dia** — acumula quantos momentos quiser, com humor, tags e uma nota livre.
+- 📊 **Média diária por humor** — cada dia mostra a média (1–5) dos momentos do dia, colorida com a cor do humor correspondente.
+- 📅 **Calendário mensal interativo** — navegação entre meses, destaque do dia atual, esmaecimento de dias futuros e células com a média `x.x`.
+- 🔔 **Histórico estilo notificação (Apple)** — registros das últimas 24h aparecem empilhados, com o mais recente em destaque e os demais com blur progressivo ao fundo. Toque para expandir em lista ou recolher.
 - ✏️ **CRUD completo** — edite ou exclua qualquer momento diretamente do histórico.
-- 📤 **Exportação de planilha** — exporte o mês em exibição como uma planilha colorida (células no formato `dia|média`, com o fundo na cor do humor correspondente).
-- 🌗 **Tema claro e escuro** — alterna entre os modos no canto superior direito; a preferência é salva localmente.
+- 📤 **Exportação de planilha** — exporte o mês em exibição como uma planilha colorida (células no formato `dia|média`).
+- 🌑 **Tema escuro** — interface exclusivamente no tema escuro.
 - ✨ **Animações fluidas** — transições suaves respeitando `prefers-reduced-motion`.
 
 ---
 
 ## 🧱 Stack
 
-| Camada        | Tecnologia                                      |
-| ------------- | ----------------------------------------------- |
-| Framework     | [Next.js 16](https://nextjs.org/) (App Router)  |
-| UI            | React 19 + Tailwind CSS 4                       |
-| Ícones        | lucide-react                                    |
-| Persistência  | `localStorage` (sem backend)                    |
-| Linguagem     | TypeScript                                      |
+| Camada        | Tecnologia                                       |
+| ------------- | ------------------------------------------------ |
+| Framework     | [Next.js 16](https://nextjs.org/) (App Router)   |
+| UI            | React 19 + Tailwind CSS 4                        |
+| Ícones        | lucide-react                                     |
+| Backend/Dados | [Supabase](https://supabase.com/) (Postgres)     |
+| Auth          | Supabase Auth (Google OAuth, PKCE)               |
+| Linguagem     | TypeScript                                       |
 
 ---
 
 ## 📋 Pré-requisitos
 
 - Node.js 18.18+ (recomendado 20+)
-- Gerenciador de pacotes `npm` (ou `pnpm`/`yarn`, se preferir)
+- Conta no Supabase (projeto com Google OAuth configurado)
+- Gerenciador de pacotes `npm`
 
 ---
 
 ## 🚀 Instalação e uso
 
 ```bash
-# clone o repositório
 git clone <url-do-repositorio>
 cd umour
-
-# instale as dependências
 npm install
-
-# ambiente de desenvolvimento
 npm run dev
 ```
 
-Acesse **http://localhost:3000**.
+Acesse **http://localhost:3000** — você será redirecionado para `/login` caso não esteja autenticado.
+
+### Variáveis de ambiente
+
+Crie um `.env.local` na raiz:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://SEU-PROJETO.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=SUA-CHAVE-ANON
+```
+
+### Banco de dados (Supabase SQL Editor)
+
+```sql
+create table public.entries (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  date        text not null,
+  mood_id     text not null,
+  note        text not null default '',
+  tags        text[] not null default '{}',
+  created_at  timestamptz not null default now()
+);
+
+create index entries_user_date_idx on public.entries (user_id, date);
+
+create or replace function public.set_entry_user_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.user_id = auth.uid();
+  return new;
+end;
+$$;
+
+create trigger entries_set_user_id
+  before insert on public.entries
+  for each row
+  execute function public.set_entry_user_id();
+
+alter table public.entries enable row level security;
+
+create policy "own entries select" on public.entries
+  for select using (auth.uid() = user_id);
+create policy "own entries insert" on public.entries
+  for insert with check (auth.uid() = user_id);
+create policy "own entries update" on public.entries
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "own entries delete" on public.entries
+  for delete using (auth.uid() = user_id);
+```
+
+### Google OAuth
+
+No Supabase (Authentication → Providers → Google) cole o Client ID/Secret do Google Cloud Console e adicione a redirect URI `https://SEU-PROJETO.supabase.co/auth/v1/callback`. Em **URL Configuration**, adicione `http://localhost:3000/auth/callback` (e a URL de produção).
 
 ### Scripts disponíveis
 
 | Comando           | Descrição                                        |
 | ----------------- | ------------------------------------------------ |
-| `npm run dev`     | Inicia o servidor de desenvolvimento (Turbopack) |
-| `npm run build`   | Gera a build de produção                         |
+| `npm run dev`     | Servidor de desenvolvimento (Turbopack)          |
+| `npm run build`   | Build de produção                                |
 | `npm run start`   | Serve a build de produção                        |
-| `npm run lint`    | Executa o ESLint                                 |
+| `npm run lint`    | ESLint                                           |
 
 ---
 
@@ -70,37 +125,47 @@ Acesse **http://localhost:3000**.
 ```
 src/
 ├── app/
-│   ├── layout.tsx        # Layout raiz, fontes e metadados
-│   ├── page.tsx          # Página inicial (monta o MoodTracker)
-│   └── globals.css       # Estilos globais e keyframes de animação
+│   ├── layout.tsx              # Layout raiz, fontes e metadados
+│   ├── page.tsx                # Página inicial (monta o MoodTracker)
+│   ├── login/page.tsx          # Tela de login (Google)
+│   ├── auth/callback/route.ts  # Troca o code OAuth por sessão
+│   └── globals.css             # Estilos globais e keyframes
 ├── components/
-│   ├── MoodTracker.tsx   # Orquestra o registro, edição e exclusão
-│   ├── MoodCalendar.tsx  # Calendário mensal + exportação de planilha
-│   ├── RecentMoments.tsx # Histórico em stack (estilo notificação)
-│   └── Greeting.tsx      # Saudação com mount-guard (evita hydration mismatch)
-└── lib/
-    ├── moods.ts          # Definição de humores, scores e helpers
-    └── storage.ts        # Leitura/escrita, atualização e exclusão de registros
+│   ├── MoodTracker.tsx         # Orquestra registro, edição e exclusão
+│   ├── MoodCalendar.tsx        # Calendário mensal + exportação
+│   ├── RecentMoments.tsx       # Histórico em stack (estilo notificação)
+│   ├── Greeting.tsx            # Saudação com mount-guard (evita hydration)
+│   └── auth/
+│       ├── LoginScreen.tsx     # Botão "Entrar com Google"
+│       └── SignOutButton.tsx   # Botão de sair (canto superior direito)
+├── lib/
+│   ├── moods.ts                # Humores, scores e helpers
+│   ├── entries.ts              # Camada de dados (Supabase): get/save/update/delete
+│   └── supabase/
+│       ├── client.ts           # Cliente browser
+│       ├── server.ts           # Cliente server (cookies async)
+│       └── middleware.ts       # updateSession (protege rotas)
+└── proxy.ts                    # Redireciona não autenticados para /login
 ```
 
 ---
 
 ## 🗂️ Modelo de dados
 
-Cada registro (`MoodEntry`) representa um **momento**:
+Cada registro (`MoodEntry`) é persistido na tabela `entries` do Supabase:
 
 ```ts
 type MoodEntry = {
-  id: string;        // gerado via crypto.randomUUID()
-  date: string;      // YYYY-MM-DD (data local, usada para agrupar por dia)
+  id: string;        // uuid (banco) ou makeId() no client
+  date: string;      // YYYY-MM-DD
   moodId: string;    // "awful" | "bad" | "neutral" | "good" | "great"
   note: string;      // texto livre (opcional)
   tags: string[];    // tags associadas ao humor
-  createdAt: number; // timestamp (ms) da criação
+  createdAt: number; // timestamp (ms), mapeado de created_at (timestamptz)
 };
 ```
 
-Os humores e suas pontuações (`MOOD_SCORE`) são definidos em `src/lib/moods.ts`:
+Os humores e suas pontuações (`MOOD_SCORE`) estão em `src/lib/moods.ts`:
 
 | id        | rótulo    | score | cor       |
 | --------- | --------- | ----- | --------- |
@@ -110,23 +175,23 @@ Os humores e suas pontuações (`MOOD_SCORE`) são definidos em `src/lib/moods.t
 | `good`    | Bom       | 4     | `#86efac` |
 | `great`   | Ótimo     | 5     | `#22c55e` |
 
-A média diária é calculada como a média aritmética dos `MOOD_SCORE` dos momentos do dia, e o humor exibido vem de `moodForScore(média)` (índice `round(média) - 1`, limitado a `0..4`).
+A média diária é a média aritmética dos `MOOD_SCORE` dos momentos do dia, e o humor exibido vem de `moodForScore(média)`.
 
 ---
 
-## 💾 Persistência
+## 💾 Persistência e autenticação
 
-- 🗄️ Os dados ficam em `localStorage` sob a chave `umour:entries`.
-- 🔧 `getEntries()` normaliza registros antigos (sem `id`) atribuindo um `id` na primeira leitura.
-- ➕ `saveEntry` faz **append** (registros nunca sobrescrevem outros do mesmo dia).
-- ✏️🗑️ `updateEntry` e `deleteEntry` permitem o CRUD pelo histórico.
-- 🛡️ Toda leitura/escrita é protegida contra SSR (verifica `typeof window`).
+- 🔐 **Login obrigatório**: `proxy.ts` redireciona usuários não autenticados para `/login`.
+- ☁️ Os momentos são salvos na tabela `entries` do Supabase, isolados por `user_id` via RLS (`auth.uid() = user_id`).
+- 🪪 O `user_id` é preenchido automaticamente por um trigger (`set_entry_user_id`) no insert — o client não envia esse campo.
+- 🔄 `src/lib/entries.ts` expõe `getEntries`, `saveEntry`, `updateEntry`, `deleteEntry` e `migrateLocalEntries` (migração única do `localStorage` legado para a nuvem).
+- 🛡️ Toda leitura/escrita respeita a sessão do usuário autenticado.
 
 ---
 
-## 🌗 Tema claro e escuro
+## 🌑 Tema
 
-O aplicativo possui um seletor de tema fixo no canto superior direito (ícone ☀️/🌙). O estado é persistido em `localStorage` (`umour:theme`) e aplicado antes da pintura da página (via script inline) para evitar mudança visual repentina (FOUC). Em telas menores, o botão permanece acessível e responsivo.
+O aplicativo utiliza exclusivamente o tema escuro.
 
 ---
 
@@ -138,7 +203,7 @@ No canto superior do calendário, o botão **Exportar planilha** gera um arquivo
 - 🗓️ Cabeçalho dos dias da semana;
 - 🎨 Uma célula por dia, no formato `dia|média` (ex.: `12|3.5`), com o **fundo na cor do humor** da média daquele dia.
 
-> Observação: planilhas CSV não suportam cor de fundo em células, por isso a exportação usa uma tabela HTML/Excel. Se precisar de um `.csv` puro ou de um `.xlsx` real, é só avisar.
+> Observação: planilhas CSV não suportam cor de fundo em células, por isso a exportação usa uma tabela HTML/Excel.
 
 ---
 
