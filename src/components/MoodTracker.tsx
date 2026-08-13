@@ -7,13 +7,15 @@ import RecentMoments from "@/components/RecentMoments";
 import MoodCalendar from "@/components/MoodCalendar";
 import { MOODS, dateKey } from "@/lib/moods";
 import {
-  getEntries,
-  saveEntry,
-  updateEntry,
-  deleteEntry,
-  makeId,
-  type MoodEntry,
+ getEntries,
+ saveEntry,
+ updateEntry,
+ deleteEntry,
+ migrateLocalEntries,
+ makeId,
+ type MoodEntry,
 } from "@/lib/entries";
+import { createClient } from "@/lib/supabase/client";
 
 export default function MoodTracker() {
  const [selected, setSelected] = useState<string | null>(null);
@@ -24,23 +26,36 @@ export default function MoodTracker() {
  const [entries, setEntries] = useState<MoodEntry[]>([]);
  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-  let cancelled = false;
-  (async () => {
-   try {
-  const loaded = await getEntries();
-  if (!cancelled) {
-  setEntries(loaded);
-  }
-   } catch {
-   } finally {
-  if (!cancelled) setLoading(false);
-  }
-  })();
-  return () => {
-  cancelled = true;
-  };
-  }, []);
+ useEffect(() => {
+ let cancelled = false;
+ (async () => {
+ const supabase = createClient();
+ const {
+ data: { user },
+ } = await supabase.auth.getUser();
+ if (!user) {
+ if (!cancelled) setLoading(false);
+ return;
+ }
+ try {
+ // One-time migration of any localStorage entries into the cloud.
+ await migrateLocalEntries();
+ const loaded = await getEntries();
+ if (!cancelled) {
+ setEntries(
+ loaded.slice().sort((a, b) => b.createdAt - a.createdAt)
+ );
+ }
+ } catch {
+ // Keep previous state; minimal feedback only.
+ } finally {
+ if (!cancelled) setLoading(false);
+ }
+ })();
+ return () => {
+ cancelled = true;
+ };
+ }, []);
 
  const activeMood = MOODS.find((m) => m.id === selected) ?? null;
 
