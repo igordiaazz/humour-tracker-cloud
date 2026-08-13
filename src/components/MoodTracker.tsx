@@ -30,6 +30,26 @@ export default function MoodTracker() {
   const [entries, setEntries] = useState<MoodEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [guest, setGuest] = useState(false);
+  const [userName, setUserName] = useState<string | null>(null);
+
+  function formatName(
+    user: { user_metadata?: Record<string, unknown>; email?: string | null } | null
+  ): string | null {
+    if (!user) return null;
+    const meta = user.user_metadata ?? {};
+    const raw =
+      (typeof meta.given_name === "string" && meta.given_name.trim()) ||
+      (typeof meta.name === "string" && meta.name.trim()) ||
+      (typeof meta.full_name === "string" && meta.full_name.trim()) ||
+      (typeof user.email === "string" ? user.email.split("@")[0] : "");
+    if (!raw) return null;
+    return raw
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(" ");
+  }
 
   useEffect(() => {
   let cancelled = false;
@@ -40,6 +60,7 @@ export default function MoodTracker() {
   } = await supabase.auth.getUser();
   const isGuest = !user;
   if (!cancelled) setGuest(isGuest);
+  if (!cancelled) setUserName(isGuest ? null : formatName(user ?? null));
   try {
     const loaded = user
       ? // One-time migration of any localStorage entries into the cloud.
@@ -164,7 +185,7 @@ export default function MoodTracker() {
 
   {guest && (
   <p className="text-center text-xs text-zinc-600">
-    Você entrou sem login — seus registros ficam neste dispositivo.
+    Você entrou sem login, seus registros ficam neste dispositivo.
   </p>
   )}
 
@@ -172,9 +193,9 @@ export default function MoodTracker() {
  className="fade-in-up"
  style={{ animationDelay: "90ms" }}
  >
- <h2 className="mb-8 text-center text-xl font-medium text-zinc-200 ">
- Como você está hoje?
- </h2>
+  <h2 className="mb-8 text-center text-xl font-medium text-zinc-200 ">
+  {userName ? `Como você está hoje, ${userName}?` : "Como você está hoje?"}
+  </h2>
 
  <div className="grid grid-cols-5 gap-3">
  {MOODS.map((mood) => {
