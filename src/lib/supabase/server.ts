@@ -18,8 +18,6 @@ export async function createClient() {
               cookieStore.set(name, value, options),
             );
           } catch {
-            // Chamado a partir de um Server Component — ignorável quando o
-            // proxy.ts está renovando a sessão.
           }
         },
       },

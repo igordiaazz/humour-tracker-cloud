@@ -37,18 +37,16 @@ export default function MoodTracker() {
  if (!cancelled) setLoading(false);
  return;
  }
- try {
- // One-time migration of any localStorage entries into the cloud.
- await migrateLocalEntries();
+  try {
+  await migrateLocalEntries();
  const loaded = await getEntries();
  if (!cancelled) {
  setEntries(
  loaded.slice().sort((a, b) => b.createdAt - a.createdAt)
  );
  }
- } catch {
- // Keep previous state; minimal feedback only.
- } finally {
+  } catch {
+  } finally {
  if (!cancelled) setLoading(false);
  }
  })();

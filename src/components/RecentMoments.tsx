@@ -158,11 +158,9 @@ export default function RecentMoments({ entries, onEdit, onDelete }: Props) {
  const [now, setNow] = useState(0);
  const [expanded, setExpanded] = useState(false);
 
- useEffect(() => {
- // Mount-guard: anchor "now" only after hydration to avoid impurity in render.
- // eslint-disable-next-line react-hooks/set-state-in-effect
- setNow(Date.now());
- }, []);
+  useEffect(() => {
+  setNow(Date.now());
+  }, []);
 
  const recent = (
  now === 0 ? entries : entries.filter((e) => now - e.createdAt <= DAY_MS)

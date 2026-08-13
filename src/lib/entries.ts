@@ -115,9 +115,8 @@ export async function migrateLocalEntries(): Promise<MoodEntry[]> {
   if (parsed.length === 0) {
     try {
       window.localStorage.removeItem(LEGACY_KEY);
-    } catch {
-      /* ignore */
-    }
+   } catch {
+   }
     return [];
   }
 
@@ -139,7 +138,6 @@ export async function migrateLocalEntries(): Promise<MoodEntry[]> {
   try {
     window.localStorage.removeItem(LEGACY_KEY);
   } catch {
-    /* ignore */
   }
 
   if (error) throw error;

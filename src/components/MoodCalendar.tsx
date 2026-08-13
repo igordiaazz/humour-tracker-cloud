@@ -12,11 +12,9 @@ export default function MoodCalendar({ entries }: { entries: MoodEntry[] }) {
  const [mounted, setMounted] = useState(false);
  const [view, setView] = useState<View | null>(null);
 
- useEffect(() => {
- // Mount-guard: compute the initial month only after hydration.
- const now = new Date();
- // eslint-disable-next-line react-hooks/set-state-in-effect
- setView({ year: now.getFullYear(), month: now.getMonth() });
+  useEffect(() => {
+  const now = new Date();
+  setView({ year: now.getFullYear(), month: now.getMonth() });
  setMounted(true);
  }, []);
 

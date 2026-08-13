@@ -19,11 +19,9 @@ function todayLabel(): string {
 export default function Greeting() {
  const [mounted, setMounted] = useState(false);
 
- useEffect(() => {
- // Mount-guard: only render time-dependent text after hydration.
- // eslint-disable-next-line react-hooks/set-state-in-effect
- setMounted(true);
- }, []);
+  useEffect(() => {
+  setMounted(true);
+  }, []);
 
  return (
  <header className="mb-10 text-center">
