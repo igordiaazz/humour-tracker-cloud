@@ -1,7 +1,5 @@
 # 💭 Umour
 
-> 🌤️ Tracker de humor minimalista — registre como você está se sentindo ao longo do dia e visualize a média em um calendário mensal.
-
 O **Umour** é uma aplicação web focada em bem-estar que permite registrar múltiplos "momentos" por dia, calcular a média do humor em cada data e exibi-la em um calendário colorido por humor. Os dados são persistidos na nuvem (Supabase) e o acesso é protegido por autenticação com Google.
 
 ---
